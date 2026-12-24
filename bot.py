@@ -25,6 +25,7 @@ logging.basicConfig(level=logging.INFO)
 BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
+POLLINATIONS_API_KEY = os.getenv("POLLINATIONS_API_KEY", "").strip()
 BASE_URL = (os.getenv("BASE_URL") or os.getenv("RENDER_EXTERNAL_URL") or "").rstrip("/")
 
 router = Router()
@@ -133,44 +134,62 @@ async def make_tts(text: str, voice_code: str = "uz-UZ-MadinaNeural") -> bytes:
 
 async def make_image(prompt: str) -> bytes | None:
     en_prompt = await ask_ai(
-        f"Translate and expand this image prompt into concise vivid English (max 20 words, output ONLY the English prompt): {prompt}",
-        system="You translate image prompts to English. Output only the prompt."
+        f"Convert this user request into a vivid, ultra-detailed photorealistic 8K English image prompt (describe lighting, camera angle, reflections, textures, cinematic mood, max 45 words, output ONLY the prompt): {prompt}",
+        system="You are an expert AI image prompt engineer. Output only the English prompt, nothing else."
     )
     if not en_prompt or "band" in en_prompt.lower():
         en_prompt = prompt
 
+    seed = random.randint(1, 999999)
     async with aiohttp.ClientSession() as session:
+        if POLLINATIONS_API_KEY:
+            for model in ["flux", "zimage"]:
+                try:
+                    url = f"https://gen.pollinations.ai/image/{quote(en_prompt)}?model={model}&width=1024&height=1024&nologo=true&seed={seed}"
+                    headers = {"Authorization": f"Bearer {POLLINATIONS_API_KEY}"}
+                    async with session.get(url, headers=headers, timeout=45) as r:
+                        if r.status == 200 and "image" in r.headers.get("Content-Type", ""):
+                            data = await r.read()
+                            if len(data) > 5000:
+                                return data
+                except Exception as e:
+                    logging.warning(f"GenPollinations {model} err: {e}")
+
+        for payload in [
+            {"prompt": en_prompt, "models": ["AlbedoBase XL (SDXL)", "Juggernaut XL", "Flux.1-Schnell fp8 (Compact)"], "params": {"n": 1, "width": 768, "height": 768, "steps": 24}},
+            {"prompt": en_prompt, "params": {"n": 1, "width": 512, "height": 512, "steps": 22}},
+        ]:
+            try:
+                async with session.post(
+                    "https://aihorde.net/api/v2/generate/async",
+                    headers={"apikey": "0000000000", "Content-Type": "application/json"},
+                    json=payload,
+                    timeout=20,
+                ) as r:
+                    if r.status in (200, 202):
+                        job = await r.json()
+                        job_id = job.get("id")
+                        for _ in range(18):
+                            await asyncio.sleep(3)
+                            async with session.get(f"https://aihorde.net/api/v2/generate/status/{job_id}", timeout=15) as st:
+                                sdata = await st.json()
+                                if sdata.get("done") and sdata.get("generations"):
+                                    img_url = sdata["generations"][0]["img"]
+                                    async with session.get(img_url, timeout=20) as ir:
+                                        if ir.status == 200:
+                                            return await ir.read()
+            except Exception as e:
+                logging.warning(f"AI Horde err: {e}")
+
         try:
-            url = f"https://image.pollinations.ai/prompt/{quote(en_prompt)}?width=768&height=768&nologo=true&seed={random.randint(1, 999999)}"
+            url = f"https://image.pollinations.ai/prompt/{quote(en_prompt)}?width=768&height=768&nologo=true&seed={seed}"
             async with session.get(url, timeout=35) as r:
                 if r.status == 200 and "image" in r.headers.get("Content-Type", ""):
                     data = await r.read()
                     if len(data) > 5000:
                         return data
         except Exception as e:
-            logging.warning(f"Pollinations err: {e}")
-
-        try:
-            async with session.post(
-                "https://aihorde.net/api/v2/generate/async",
-                headers={"apikey": "0000000000", "Content-Type": "application/json"},
-                json={"prompt": en_prompt, "params": {"n": 1, "width": 512, "height": 512, "steps": 20}},
-                timeout=20,
-            ) as r:
-                if r.status in (200, 202):
-                    job = await r.json()
-                    job_id = job.get("id")
-                    for _ in range(18):
-                        await asyncio.sleep(3)
-                        async with session.get(f"https://aihorde.net/api/v2/generate/status/{job_id}", timeout=15) as st:
-                            sdata = await st.json()
-                            if sdata.get("done") and sdata.get("generations"):
-                                img_url = sdata["generations"][0]["img"]
-                                async with session.get(img_url, timeout=20) as ir:
-                                    if ir.status == 200:
-                                        return await ir.read()
-        except Exception as e:
-            logging.warning(f"AI Horde err: {e}")
+            logging.warning(f"Pollinations fallback err: {e}")
     return None
 
 @router.message(CommandStart())
@@ -280,7 +299,6 @@ async def handle_text(msg: Message):
     ans = await ask_ai(text)
     await wait.edit_text(ans, parse_mode=None)
 
-# --- MINI APP WEB API ---
 async def web_index(request):
     return web.FileResponse("index.html")
 
