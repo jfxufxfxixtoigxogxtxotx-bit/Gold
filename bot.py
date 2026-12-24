@@ -10,6 +10,7 @@ from urllib.parse import quote
 
 import aiohttp
 from aiohttp import web
+from PIL import Image
 import edge_tts
 import imageio_ffmpeg
 from aiogram import Bot, Dispatcher, F, Router
@@ -38,7 +39,7 @@ FAL_KEY = os.getenv("FAL_KEY", "").strip()
 
 ADMIN_ID = int(os.getenv("ADMIN_ID", "0") or 0)
 SPONSOR_CHANNEL = os.getenv("SPONSOR_CHANNEL", "").strip()
-DAILY_FREE_LIMIT = int(os.getenv("DAILY_FREE_LIMIT", "10") or 10)
+DAILY_FREE_LIMIT = int(os.getenv("DAILY_FREE_LIMIT", "15") or 15)
 BASE_URL = (os.getenv("BASE_URL") or os.getenv("RENDER_EXTERNAL_URL") or "").rstrip("/")
 
 DB_PATH = "/tmp/gold_users.json"
@@ -50,20 +51,21 @@ user_model = {}
 CHAT_MODELS = {
     "auto": ("🤖 Avto (Eng tezkor)", "auto"),
     "gemini": ("✨ Gemini 3.8 Flash", "gemini"),
-    "gpt_oss": ("🧠 GPT-OSS 120B (Groq)", "groq:openai/gpt-oss-120b"),
-    "llama": ("🦙 Llama 3.3 70B (Groq)", "groq:llama-3.3-70b-versatile"),
-    "gemma4": ("💎 Gemma 4 31B (OpenRouter)", "or:google/gemma-4-31b-it:free"),
-    "glm5": ("🐉 GLM 5.3 (OpenRouter)", "or:z-ai/glm-5.3:free"),
-    "nemotron": ("⚡ Nemotron 3 Ultra (OR)", "or:nvidia/nemotron-3-ultra:free"),
-    "or_auto": ("🌐 OpenRouter Auto Free", "or:openrouter/free"),
+    "gpt_oss": ("🧠 GPT-OSS 120B", "groq:openai/gpt-oss-120b"),
+    "llama": ("🦙 Llama 3.3 70B", "groq:llama-3.3-70b-versatile"),
+    "gemma4": ("💎 Gemma 4 31B", "or:google/gemma-4-31b-it:free"),
+    "glm5": ("🐉 GLM 5.3", "or:z-ai/glm-5.3:free"),
+    "nemotron": ("⚡ Nemotron 3 Ultra", "or:nvidia/nemotron-3-ultra:free"),
+    "or_auto": ("🌐 OpenRouter Free", "or:openrouter/free"),
 }
 
 VOICES = {
-    "madina": ("edge", "uz-UZ-MadinaNeural", "👩 Madina (O'zbek - Tekin)"),
-    "sardor": ("edge", "uz-UZ-SardorNeural", "👨 Sardor (O'zbek - Tekin)"),
-    "svetlana": ("edge", "ru-RU-SvetlanaNeural", "👩 Svetlana (Rus - Tekin)"),
-    "el_adam": ("el", "pNInz6obpgDQGcFmaJgB", "🎙 Adam (ElevenLabs Pro)"),
-    "el_rachel": ("el", "21m00Tcm4TlvDq8ikWAM", "🎙 Rachel (ElevenLabs Pro)"),
+    "malika": ("edge", "uz-UZ-MadinaNeural", "👩 Malika (uz)"),
+    "sardor": ("edge", "uz-UZ-SardorNeural", "👨 Sardor (uz)"),
+    "el_davron": ("el", "pNInz6obpgDQGcFmaJgB", "🎙 Davron (Eleven v3)"),
+    "el_laylo": ("el", "21m00Tcm4TlvDq8ikWAM", "🎙 Laylo (Eleven v3)"),
+    "svetlana": ("edge", "ru-RU-SvetlanaNeural", "👩 Anna (ru)"),
+    "aria": ("edge", "en-US-AriaNeural", "👩 Emily (en)"),
 }
 
 def load_db():
@@ -134,9 +136,9 @@ def models_kb():
 
 def voices_kb():
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="👩 Madina (UZ)", callback_data="v:madina"), InlineKeyboardButton(text="👨 Sardor (UZ)", callback_data="v:sardor")],
-        [InlineKeyboardButton(text="👩 Svetlana (RU)", callback_data="v:svetlana")],
-        [InlineKeyboardButton(text="🎙 Adam (ElevenLabs)", callback_data="v:el_adam"), InlineKeyboardButton(text="🎙 Rachel (ElevenLabs)", callback_data="v:el_rachel")],
+        [InlineKeyboardButton(text="👩 Malika (uz)", callback_data="v:malika"), InlineKeyboardButton(text="👨 Sardor (uz)", callback_data="v:sardor")],
+        [InlineKeyboardButton(text="🎙 Davron (Eleven v3)", callback_data="v:el_davron"), InlineKeyboardButton(text="🎙 Laylo (Eleven v3)", callback_data="v:el_laylo")],
+        [InlineKeyboardButton(text="👩 Anna (ru)", callback_data="v:svetlana"), InlineKeyboardButton(text="👩 Emily (en)", callback_data="v:aria")],
     ])
 
 async def call_gemini(session, prompt, system):
@@ -231,33 +233,49 @@ async def transcribe_audio(audio_bytes: bytes, filename: str = "voice.ogg") -> s
                 return (await r.json()).get("text", "").strip() or "Ovoz aniqlanmadi."
     return "Ovozni o'qishda xatolik."
 
-async def make_tts(text: str, vkey: str = "madina") -> bytes:
-    provider, code, _ = VOICES.get(vkey, VOICES["madina"])
+async def make_tts(text: str, vkey: str = "malika") -> bytes:
+    clean = text[:1000].strip()
+    if clean and clean[-1] not in ".!?":
+        clean += "."
+    provider, code, _ = VOICES.get(vkey, VOICES["malika"])
     if provider == "el" and ELEVENLABS_API_KEY:
-        try:
-            async with aiohttp.ClientSession() as session:
-                async with session.post(
-                    f"https://api.elevenlabs.io/v1/text-to-speech/{code}",
-                    headers={"xi-api-key": ELEVENLABS_API_KEY, "Content-Type": "application/json"},
-                    json={"text": text[:500], "model_id": "eleven_multilingual_v2"},
-                    timeout=30,
-                ) as r:
-                    if r.status == 200:
-                        return await r.read()
-        except Exception as e:
-            logging.warning(f"ElevenLabs err: {e}")
-        code = "uz-UZ-MadinaNeural"
+        for mid in ["eleven_v3", "eleven_flash_v2_5"]:
+            try:
+                async with aiohttp.ClientSession() as session:
+                    async with session.post(
+                        f"https://api.elevenlabs.io/v1/text-to-speech/{code}",
+                        headers={"xi-api-key": ELEVENLABS_API_KEY, "Content-Type": "application/json"},
+                        json={"text": clean[:500], "model_id": mid},
+                        timeout=30,
+                    ) as r:
+                        if r.status == 200:
+                            return await r.read()
+                        logging.warning(f"EL {mid} status {r.status}: {await r.text()}")
+            except Exception as e:
+                logging.warning(f"ElevenLabs err: {e}")
+        code = "uz-UZ-SardorNeural" if "davron" in vkey else "uz-UZ-MadinaNeural"
 
-    comm = edge_tts.Communicate(text[:1000], code)
+    comm = edge_tts.Communicate(clean, code)
     out = bytearray()
     async for chunk in comm.stream():
         if chunk["type"] == "audio":
             out.extend(chunk["data"])
     return bytes(out)
 
+def crop_bottom_watermark(img_bytes: bytes, pixels: int = 40) -> bytes:
+    try:
+        im = Image.open(io.BytesIO(img_bytes)).convert("RGB")
+        if im.height > pixels + 100:
+            im = im.crop((0, 0, im.width, im.height - pixels))
+        buf = io.BytesIO()
+        im.save(buf, format="JPEG", quality=92)
+        return buf.getvalue()
+    except Exception:
+        return img_bytes
+
 async def make_image(prompt: str) -> bytes | None:
     en_prompt = await ask_ai(
-        f"Convert into an ultra-detailed 8K photorealistic English image prompt (lighting, reflections, cinematic, max 40 words, ONLY prompt): {prompt}",
+        f"Convert into a vivid photorealistic 8K English image prompt (lighting, reflections, cinematic, max 40 words, ONLY prompt): {prompt}",
         "auto",
         "Output only the English image prompt."
     )
@@ -272,18 +290,19 @@ async def make_image(prompt: str) -> bytes | None:
                     f"https://api.cloudflare.com/client/v4/accounts/{CF_ACCOUNT_ID}/ai/run/@cf/black-forest-labs/flux-1-schnell",
                     headers={"Authorization": f"Bearer {CF_API_TOKEN}", "Content-Type": "application/json"},
                     json={"prompt": en_prompt, "steps": 6},
-                    timeout=45,
+                    timeout=35,
                 ) as r:
                     if r.status == 200:
-                        ctype = r.headers.get("Content-Type", "")
-                        if "image" in ctype:
+                        if "image" in r.headers.get("Content-Type", ""):
                             return await r.read()
                         d = await r.json()
                         b64 = d.get("result", {}).get("image")
                         if b64:
                             return base64.b64decode(b64)
+                    else:
+                        logging.warning(f"CF status {r.status}: {await r.text()}")
             except Exception as e:
-                logging.warning(f"Cloudflare FLUX err: {e}")
+                logging.warning(f"CF err: {e}")
 
         if POLLINATIONS_API_KEY:
             for m in ["flux", "zimage"]:
@@ -291,7 +310,7 @@ async def make_image(prompt: str) -> bytes | None:
                     async with session.get(
                         f"https://gen.pollinations.ai/image/{quote(en_prompt)}?model={m}&width=1024&height=1024&nologo=true&seed={seed}",
                         headers={"Authorization": f"Bearer {POLLINATIONS_API_KEY}"},
-                        timeout=45,
+                        timeout=35,
                     ) as r:
                         if r.status == 200 and "image" in r.headers.get("Content-Type", ""):
                             data = await r.read()
@@ -304,21 +323,31 @@ async def make_image(prompt: str) -> bytes | None:
             async with session.post(
                 "https://aihorde.net/api/v2/generate/async",
                 headers={"apikey": "0000000000", "Content-Type": "application/json"},
-                json={"prompt": en_prompt, "params": {"n": 1, "width": 512, "height": 512, "steps": 22}},
-                timeout=20,
+                json={"prompt": en_prompt, "params": {"n": 1, "width": 512, "height": 512, "steps": 20}},
+                timeout=12,
             ) as r:
                 if r.status in (200, 202):
                     jid = (await r.json()).get("id")
-                    for _ in range(18):
+                    for _ in range(7):
                         await asyncio.sleep(3)
-                        async with session.get(f"https://aihorde.net/api/v2/generate/status/{jid}", timeout=15) as st:
+                        async with session.get(f"https://aihorde.net/api/v2/generate/status/{jid}", timeout=10) as st:
                             sd = await st.json()
                             if sd.get("done") and sd.get("generations"):
-                                async with session.get(sd["generations"][0]["img"], timeout=20) as ir:
+                                async with session.get(sd["generations"][0]["img"], timeout=15) as ir:
                                     if ir.status == 200:
                                         return await ir.read()
         except Exception:
             pass
+
+        try:
+            url = f"https://image.pollinations.ai/prompt/{quote(en_prompt)}?width=768&height=810&nologo=true&seed={seed}"
+            async with session.get(url, timeout=35) as r:
+                if r.status == 200 and "image" in r.headers.get("Content-Type", ""):
+                    data = await r.read()
+                    if len(data) > 5000:
+                        return crop_bottom_watermark(data, 42)
+        except Exception as e:
+            logging.warning(f"Pollinations fallback err: {e}")
     return None
 
 async def make_video(topic: str) -> tuple[bytes | None, str]:
@@ -347,23 +376,23 @@ async def make_video(topic: str) -> tuple[bytes | None, str]:
             logging.warning(f"Fal video err: {e}")
 
     script = await ask_ai(
-        f"Shu mavzuda 2 jumlali qisqa va ta'sirli o'zbekcha video matni yoz (faqat matn, 25 so'zgacha): {topic}",
+        f"Shu mavzuda 2 jumlali qisqa va ta'sirli o'zbekcha video matni yoz (faqat oddiy matn, belgilarsiz, 22 so'zgacha): {topic}",
         "auto",
         "Sen qisqa Reels matni yozuvchisisan."
     )
     img = await make_image(topic)
     if not img:
         return None, ""
-    audio = await make_tts(script, "madina")
+    audio = await make_tts(script, "sardor")
     ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
     with tempfile.TemporaryDirectory() as td:
         img_p, aud_p, out_p = f"{td}/img.jpg", f"{td}/aud.mp3", f"{td}/out.mp4"
         with open(img_p, "wb") as f: f.write(img)
         with open(aud_p, "wb") as f: f.write(audio)
         proc = await asyncio.create_subprocess_exec(
-            ffmpeg, "-y", "-loop", "1", "-i", img_p, "-i", aud_p,
-            "-vf", "scale=720:720:force_original_aspect_ratio=decrease,pad=720:720:(ow-iw)/2:(oh-ih)/2",
-            "-c:v", "libx264", "-preset", "ultrafast", "-tune", "stillimage", "-crf", "28",
+            ffmpeg, "-y", "-i", img_p, "-i", aud_p,
+            "-vf", "scale=640:640:force_original_aspect_ratio=increase,crop=640:640,zoompan=z='min(zoom+0.0012,1.18)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=300:s=540x540:fps=15",
+            "-c:v", "libx264", "-preset", "ultrafast", "-crf", "28",
             "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-shortest", out_p,
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
         )
@@ -393,12 +422,11 @@ async def cmd_start(msg: Message):
     user_mode[uid] = "chat"
     await msg.answer(
         f"✨ <b>GOLD AI PRO</b> ga xush kelibsiz, {msg.from_user.first_name}!\n\n"
-        "🔥 <b>Barcha imkoniyatlar:</b>\n"
-        "💬 <b>10+ AI Model</b> (Gemini, GPT-OSS, Gemma 4, GLM 5.3, Nemotron)\n"
-        "🎨 <b>FLUX HD Rasm</b> (logotipsiz, bepul!)\n"
-        "🎬 <b>Video Studiya</b> (Ovozli Slayd / AI Video)\n"
-        "🔊 <b>Ovoz (TTS)</b> — O‘zbekcha + ElevenLabs Pro\n"
-        "🎙 <b>Ovoz → Matn</b> — har qanday ovozni o‘qiydi\n",
+        "💬 <b>10+ AI Model</b> (Gemini, GPT-OSS, Gemma 4, GLM 5.3)\n"
+        "🎨 <b>HD Rasm</b> (logotipsiz, bepul!)\n"
+        "🎬 <b>Video Studiya</b> (Harakatli Ovozli Slayd)\n"
+        "🔊 <b>Ovoz (TTS)</b> — Malika, Sardor + Eleven v3\n"
+        "🎙 <b>Ovoz → Matn</b> — ovozni matnga o‘girish\n",
         reply_markup=main_kb(),
     )
     if BASE_URL:
@@ -470,7 +498,7 @@ async def handle_text(msg: Message, bot: Bot):
         return await msg.answer("🎨 Qanday rasm chizay? Tasvirlab yozing:")
     if text == "🎬 Video yaratish":
         user_mode[uid] = "video"
-        return await msg.answer("🎬 Video mavzusini yozing (masalan: <i>Kechki Toshkentda BMW M5</i>):")
+        return await msg.answer("🎬 Video mavzusini yozing (masalan: <i>Yer yuzini aylanayotgan it</i>):")
     if text == "🎙 Ovoz → Matn":
         return await msg.answer("🎙 Botga ovozli xabar (golos) yuboring — darhol matnga o‘giraman!")
     if text == "🔊 Matn → Ovoz":
@@ -496,6 +524,9 @@ async def handle_text(msg: Message, bot: Bot):
 
     mark_use(uid)
     mode = user_mode.get(uid, "chat")
+    low = text.lower()
+    if mode == "chat" and any(w in low for w in ["rasm chiz", "rasmini chiz", "rasm yarat", "rasmini yarat"]):
+        mode = "image"
 
     if mode == "image":
         wait = await msg.answer("🎨 Logotipsiz HD rasm chizilmoqda...")
@@ -508,7 +539,7 @@ async def handle_text(msg: Message, bot: Bot):
         return
 
     if mode == "video":
-        wait = await msg.answer("🎬 Video tayyorlanmoqda (20-40 soniya)...")
+        wait = await msg.answer("🎬 Video tayyorlanmoqda (15-30 soniya)...")
         vid, cap = await make_video(text)
         await wait.delete()
         if vid:
@@ -519,7 +550,7 @@ async def handle_text(msg: Message, bot: Bot):
 
     if mode == "tts":
         wait = await msg.answer("🔊 Ovoz yozilmoqda...")
-        audio = await make_tts(text, user_voice.get(uid, "madina"))
+        audio = await make_tts(text, user_voice.get(uid, "malika"))
         await wait.delete()
         await msg.answer_audio(BufferedInputFile(audio, "gold_voice.mp3"), caption="✨ <b>GOLD AI Ovoz</b>")
         return
@@ -557,7 +588,7 @@ async def api_video(request):
 async def api_tts(request):
     d = await request.json()
     t = d.get("text", "").strip()
-    v = d.get("voice", "madina")
+    v = d.get("voice", "malika")
     if not t: return web.json_response({"error": "Matn yozing"}, status=400)
     return web.Response(body=await make_tts(t, v), content_type="audio/mpeg")
 
@@ -595,4 +626,4 @@ def main():
     web.run_app(app, host="0.0.0.0", port=int(os.getenv("PORT", 10000)))
 
 if __name__ == "__main__":
-    main()
+    main() 
