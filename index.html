@@ -3,65 +3,82 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>GOLD AI</title>
+  <title>GOLD AI PRO</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root { --gold: #f5b700; --gold2: #ffd966; --bg: #0e0e11; --card: #18181d; --text: #f4f4f6; --muted: #9ca3af; }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); padding: 14px; padding-bottom: 40px; }
     .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
-    .brand { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 800; color: var(--gold); }
+    .brand { font-size: 20px; font-weight: 800; color: var(--gold); }
     .badge { background: rgba(245,183,0,0.16); color: var(--gold2); padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; border: 1px solid rgba(245,183,0,0.35); }
-    .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 14px; }
-    .tab { background: var(--card); border: 1px solid #2a2a32; color: var(--muted); padding: 10px 4px; border-radius: 12px; font-size: 12px; font-weight: 600; text-align: center; cursor: pointer; }
+    .tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-bottom: 14px; }
+    .tab { background: var(--card); border: 1px solid #2a2a32; color: var(--muted); padding: 9px 2px; border-radius: 12px; font-size: 11px; font-weight: 600; text-align: center; cursor: pointer; }
     .tab.active { background: linear-gradient(135deg, #f5b700, #d99b00); color: #111; border-color: var(--gold); font-weight: 800; }
     .card { background: var(--card); border: 1px solid #26262e; border-radius: 16px; padding: 14px; }
     .panel { display: none; }
     .panel.active { display: block; }
     textarea, select, input { width: 100%; background: #101014; color: var(--text); border: 1px solid #2e2e38; border-radius: 12px; padding: 12px; font-size: 15px; outline: none; margin-bottom: 10px; }
-    textarea:focus { border-color: var(--gold); }
     .btn { width: 100%; background: linear-gradient(135deg, #f5b700, #d99b00); color: #111; border: none; border-radius: 12px; padding: 13px; font-size: 15px; font-weight: 800; cursor: pointer; }
     .btn:disabled { opacity: 0.55; }
-    .btn-outline { background: #101014; color: var(--gold2); border: 1px solid var(--gold); margin-top: 8px; }
-    .out { margin-top: 12px; background: #101014; border-radius: 12px; padding: 12px; min-height: 60px; white-space: pre-wrap; line-height: 1.5; font-size: 14px; border: 1px solid #24242c; }
-    img.gen { width: 100%; border-radius: 12px; margin-top: 12px; display: none; }
+    .out { margin-top: 12px; background: #101014; border-radius: 12px; padding: 12px; min-height: 55px; white-space: pre-wrap; line-height: 1.5; font-size: 14px; border: 1px solid #24242c; }
+    img.gen, video.gen { width: 100%; border-radius: 12px; margin-top: 12px; display: none; }
     audio { width: 100%; margin-top: 12px; display: none; }
     .ad { margin-top: 14px; background: linear-gradient(135deg, rgba(245,183,0,0.12), rgba(245,183,0,0.03)); border: 1px dashed rgba(245,183,0,0.4); border-radius: 14px; padding: 12px; text-align: center; font-size: 13px; color: var(--gold2); }
   </style>
 </head>
 <body>
   <div class="header">
-    <div class="brand">✨ GOLD AI</div>
-    <div class="badge">100% BEPUL</div>
+    <div class="brand">✨ GOLD AI PRO</div>
+    <div class="badge">TEKIN</div>
   </div>
 
   <div class="tabs">
     <div class="tab active" onclick="openTab('chat', this)">💬 Chat</div>
     <div class="tab" onclick="openTab('img', this)">🎨 Rasm</div>
+    <div class="tab" onclick="openTab('vid', this)">🎬 Video</div>
     <div class="tab" onclick="openTab('tts', this)">🔊 Ovoz</div>
     <div class="tab" onclick="openTab('stt', this)">🎙 Matn</div>
   </div>
 
   <div class="card">
     <div id="chat" class="panel active">
+      <select id="modelSel">
+        <option value="auto">🤖 Avto (Eng tezkor)</option>
+        <option value="gemini">✨ Gemini 3.8 Flash</option>
+        <option value="gpt_oss">🧠 GPT-OSS 120B</option>
+        <option value="llama">🦙 Llama 3.3 70B</option>
+        <option value="gemma4">💎 Gemma 4 31B</option>
+        <option value="glm5">🐉 GLM 5.3</option>
+        <option value="nemotron">⚡ Nemotron 3 Ultra</option>
+        <option value="or_auto">🌐 OpenRouter Free</option>
+      </select>
       <textarea id="chatIn" rows="3" placeholder="Savolingizni yozing..."></textarea>
       <button class="btn" id="chatBtn" onclick="sendChat()">Javob olish ✨</button>
-      <div class="out" id="chatOut">GOLD AI sizning savolingizni kutmoqda...</div>
+      <div class="out" id="chatOut">Modelni tanlab savol yozing...</div>
     </div>
 
     <div id="img" class="panel">
-      <textarea id="imgIn" rows="3" placeholder="Qanday rasm chizib beray? (masalan: Toshkent kechasi, chiroqlar, realistik)"></textarea>
+      <textarea id="imgIn" rows="3" placeholder="Qanday rasm chizay? (logotipsiz FLUX HD)"></textarea>
       <button class="btn" id="imgBtn" onclick="genImg()">Rasm yaratish 🎨</button>
       <img id="imgOut" class="gen" />
       <div class="out" id="imgMsg" style="display:none"></div>
     </div>
 
+    <div id="vid" class="panel">
+      <textarea id="vidIn" rows="3" placeholder="Video mavzusini yozing (Ovozli Slayd / AI Video)..."></textarea>
+      <button class="btn" id="vidBtn" onclick="genVid()">Video yaratish 🎬</button>
+      <video id="vidOut" class="gen" controls playsinline></video>
+      <div class="out" id="vidMsg" style="display:none"></div>
+    </div>
+
     <div id="tts" class="panel">
       <select id="voiceSel">
-        <option value="madina">👩 Madina (O'zbekcha)</option>
-        <option value="sardor">👨 Sardor (O'zbekcha)</option>
-        <option value="svetlana">👩 Svetlana (Ruscha)</option>
-        <option value="aria">👩 Aria (Inglizcha)</option>
+        <option value="madina">👩 Madina (O'zbek - Tekin)</option>
+        <option value="sardor">👨 Sardor (O'zbek - Tekin)</option>
+        <option value="svetlana">👩 Svetlana (Rus - Tekin)</option>
+        <option value="el_adam">🎙 Adam (ElevenLabs Pro)</option>
+        <option value="el_rachel">🎙 Rachel (ElevenLabs Pro)</option>
       </select>
       <textarea id="ttsIn" rows="3" placeholder="Ovozga aylantirmoqchi bo'lgan matnni yozing..."></textarea>
       <button class="btn" id="ttsBtn" onclick="genTTS()">Ovoz chiqarish 🔊</button>
@@ -69,14 +86,13 @@
     </div>
 
     <div id="stt" class="panel">
-      <p style="margin-top:0;font-size:13px;color:var(--muted)">Ovoz yozib oling yoki telefondan audio fayl tanlang:</p>
       <button class="btn" id="recBtn" onclick="toggleRec()">🎙 Ovoz yozishni boshlash</button>
       <input type="file" id="audioFile" accept="audio/*" style="margin-top:10px" onchange="uploadAudio(this.files[0])" />
       <div class="out" id="sttOut">Bu yerda ovozdagi matn chiqadi...</div>
     </div>
   </div>
 
-  <div class="ad">📢 Reklama va hamkorlik uchun: @gold_ai_uz</div>
+  <div class="ad">📢 Reklama joyi — @gold_ai_uz</div>
 
   <script>
     if (window.Telegram && Telegram.WebApp) { Telegram.WebApp.ready(); Telegram.WebApp.expand(); }
@@ -90,51 +106,51 @@
 
     async function sendChat() {
       const prompt = document.getElementById('chatIn').value.trim();
+      const model = document.getElementById('modelSel').value;
       if (!prompt) return;
-      const btn = document.getElementById('chatBtn');
-      const out = document.getElementById('chatOut');
+      const btn = document.getElementById('chatBtn'), out = document.getElementById('chatOut');
       btn.disabled = true; out.textContent = "⏳ O'ylayapman...";
       try {
-        const r = await fetch('/api/chat', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({prompt}) });
-        const d = await r.json();
-        out.textContent = d.reply || d.error;
-      } catch { out.textContent = "Xatolik yuz berdi."; }
+        const r = await fetch('/api/chat', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({prompt, model}) });
+        const d = await r.json(); out.textContent = d.reply || d.error;
+      } catch { out.textContent = "Xatolik."; }
       btn.disabled = false;
     }
 
     async function genImg() {
       const prompt = document.getElementById('imgIn').value.trim();
       if (!prompt) return;
-      const btn = document.getElementById('imgBtn');
-      const img = document.getElementById('imgOut');
-      const msg = document.getElementById('imgMsg');
-      btn.disabled = true; img.style.display = 'none'; msg.style.display = 'block'; msg.textContent = "🎨 Rasm chizilmoqda (15-30 soniya)...";
+      const btn = document.getElementById('imgBtn'), img = document.getElementById('imgOut'), msg = document.getElementById('imgMsg');
+      btn.disabled = true; img.style.display = 'none'; msg.style.display = 'block'; msg.textContent = "🎨 FLUX HD rasm chizilmoqda...";
       try {
         const r = await fetch('/api/image', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({prompt}) });
-        if (!r.ok) { const e = await r.json(); msg.textContent = e.error; }
-        else {
-          const blob = await r.blob();
-          img.src = URL.createObjectURL(blob);
-          img.style.display = 'block'; msg.style.display = 'none';
-        }
-      } catch { msg.textContent = "Xatolik yuz berdi."; }
+        if (!r.ok) { msg.textContent = (await r.json()).error; }
+        else { img.src = URL.createObjectURL(await r.blob()); img.style.display = 'block'; msg.style.display = 'none'; }
+      } catch { msg.textContent = "Xatolik."; }
+      btn.disabled = false;
+    }
+
+    async function genVid() {
+      const prompt = document.getElementById('vidIn').value.trim();
+      if (!prompt) return;
+      const btn = document.getElementById('vidBtn'), vid = document.getElementById('vidOut'), msg = document.getElementById('vidMsg');
+      btn.disabled = true; vid.style.display = 'none'; msg.style.display = 'block'; msg.textContent = "🎬 Video tayyorlanmoqda (25-40 soniya)...";
+      try {
+        const r = await fetch('/api/video', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({prompt}) });
+        if (!r.ok) { msg.textContent = (await r.json()).error; }
+        else { vid.src = URL.createObjectURL(await r.blob()); vid.style.display = 'block'; msg.style.display = 'none'; }
+      } catch { msg.textContent = "Xatolik."; }
       btn.disabled = false;
     }
 
     async function genTTS() {
-      const text = document.getElementById('ttsIn').value.trim();
-      const voice = document.getElementById('voiceSel').value;
+      const text = document.getElementById('ttsIn').value.trim(), voice = document.getElementById('voiceSel').value;
       if (!text) return;
-      const btn = document.getElementById('ttsBtn');
-      const au = document.getElementById('audioOut');
-      btn.disabled = true; btn.textContent = "⏳ Tayyorlanmoqda...";
+      const btn = document.getElementById('ttsBtn'), au = document.getElementById('audioOut');
+      btn.disabled = true; btn.textContent = "⏳...";
       try {
         const r = await fetch('/api/tts', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({text, voice}) });
-        if (r.ok) {
-          const blob = await r.blob();
-          au.src = URL.createObjectURL(blob);
-          au.style.display = 'block'; au.play();
-        }
+        if (r.ok) { au.src = URL.createObjectURL(await r.blob()); au.style.display = 'block'; au.play(); }
       } catch {}
       btn.disabled = false; btn.textContent = "Ovoz chiqarish 🔊";
     }
@@ -145,36 +161,27 @@
       if (!mediaRec || mediaRec.state === 'inactive') {
         try {
           const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-          mediaRec = new MediaRecorder(stream);
-          chunks = [];
+          mediaRec = new MediaRecorder(stream); chunks = [];
           mediaRec.ondataavailable = e => chunks.push(e.data);
           mediaRec.onstop = () => {
             stream.getTracks().forEach(t => t.stop());
             const blob = new Blob(chunks, { type: mediaRec.mimeType || 'audio/webm' });
-            const ext = (mediaRec.mimeType || '').includes('mp4') ? 'mp4' : 'webm';
-            uploadAudio(new File([blob], `voice.${ext}`));
+            uploadAudio(new File([blob], `voice.${(mediaRec.mimeType || '').includes('mp4') ? 'mp4' : 'webm'}`));
           };
-          mediaRec.start();
-          btn.textContent = "⏹ To'xtatish va matnga o'girish";
-        } catch { document.getElementById('sttOut').textContent = "Mikrofonga ruxsat berilmadi (pastdagi fayl tanlashdan foydalaning)."; }
-      } else {
-        mediaRec.stop();
-        btn.textContent = "🎙 Ovoz yozishni boshlash";
-      }
+          mediaRec.start(); btn.textContent = "⏹ To'xtatish";
+        } catch { document.getElementById('sttOut').textContent = "Mikrofon ruxsati yo'q, fayl tanlang."; }
+      } else { mediaRec.stop(); btn.textContent = "🎙 Ovoz yozishni boshlash"; }
     }
 
     async function uploadAudio(file) {
       if (!file) return;
-      const out = document.getElementById('sttOut');
-      out.textContent = "🎙 Ovoz o'qilmoqda...";
-      const fd = new FormData();
-      fd.append('file', file);
+      const out = document.getElementById('sttOut'); out.textContent = "🎙 O'qilmoqda...";
+      const fd = new FormData(); fd.append('file', file);
       try {
         const r = await fetch('/api/stt', { method: 'POST', body: fd });
-        const d = await r.json();
-        out.textContent = d.text || d.error;
-      } catch { out.textContent = "Xatolik yuz berdi."; }
+        const d = await r.json(); out.textContent = d.text || d.error;
+      } catch { out.textContent = "Xatolik."; }
     }
   </script>
 </body>
-</html>
+</html> 
